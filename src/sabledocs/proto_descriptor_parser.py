@@ -14,6 +14,9 @@ import pprint
 import re
 from furl import furl
 
+import google.protobuf.descriptor_pool as descriptor_pool
+import importlib
+
 COMMENT_PACKAGE_INDEX = 2
 COMMENT_MESSAGE_INDEX = 4
 COMMENT_ENUM_INDEX = 5
@@ -31,7 +34,6 @@ COMMENT_SERVICE_METHOD_INDEX = 2
 
 FIELD_TYPE_MESSAGE = 11
 FIELD_TYPE_ENUM = 14
-
 
 def build_source_code_url(repository_url, repository_type, repository_branch, repository_dir, file_path, line_number):
     match repository_type:
@@ -71,6 +73,7 @@ class ParseContext:
         self.source_file_path = source_file_path
         self.path = path
         self.locations = locations
+        self.extension_modules: list[str] = []
 
     @classmethod
     def New(cls, config, package, source_file_path, locations):
@@ -165,6 +168,28 @@ def parse_field(field: FieldDescriptorProto, containing_message: DescriptorProto
     # Proto3 optionals are represented as a "synthetic" oneof, which does nto need to be displayed in the docs.
     if field.HasField("oneof_index") and not field.proto3_optional:
         mf.oneof_name = containing_message.oneof_decl[field.oneof_index].name
+
+    # preserve raw FieldOptions for custom extensions
+    mf.options = field.options
+
+
+
+    mf.options = field.options
+
+    # === Extract custom extensions (v1 layout) ===
+    mf.extensions = {}
+    if field.options:
+        try:
+            import v1.options_pb2  # registers the extensions
+            
+            for desc, value in field.options.ListFields():
+                if getattr(desc, 'is_extension', False):
+                    full_name = getattr(desc, 'full_name', str(desc))
+                    mf.extensions[full_name] = value
+        except Exception as e:
+            mf.extensions['error'] = str(e)
+
+
 
     return mf
 

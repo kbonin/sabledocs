@@ -26,6 +26,9 @@ class MessageField(CodeItem):
         self.type_kind = "UNKNOWN"
         self.oneof_name: Optional[str] = None
 
+        self.options = None        # raw FieldOptions protobuf message
+        self.extensions: dict = {} # extracted custom extensions
+
     def __repr__(self):
         filtered_vars = dict(filter(lambda elem: elem[0] != "package", vars(self).items()))
         return pformat(filtered_vars, indent=4, width=1)
